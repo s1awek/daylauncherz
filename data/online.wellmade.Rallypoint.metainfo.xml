@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>online.wellmade.Rallypoint</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Rallypoint</name>
+  <summary>Find a DayZ server and join it in one click</summary>
+  <developer id="online.wellmade">
+    <name>Wellmade.online</name>
+  </developer>
+  <description>
+    <p>
+      A fast server browser for DayZ on Linux. It lists every public server in seconds,
+      shows your ping, which mods each server needs and how much you still have to download,
+      and joins the server through Steam with the right mods, without the official launcher.
+    </p>
+    <ul>
+      <li>Search by name, map or address; readable map names (Livonia, not enoch)</li>
+      <li>Filters for official or community servers, free slots, first person and ping</li>
+      <li>Missing mods: total download size, subscribe in Steam, and the game starts by itself when the download is done</li>
+      <li>Favourites, recently played servers and a blocklist; imports favourites from the official DayZ Launcher</li>
+      <li>Your Steam launch options keep working</li>
+    </ul>
+    <p>
+      Rallypoint is an independent project and is not affiliated with or endorsed by Bohemia
+      Interactive. DayZ is a trademark of Bohemia Interactive a.s. The server list comes from the
+      DZSA Launcher API.
+    </p>
+  </description>
+  <launchable type="desktop-id">online.wellmade.Rallypoint.desktop</launchable>
+  <url type="homepage">https://github.com/s1awek/rallypoint</url>
+  <url type="bugtracker">https://github.com/s1awek/rallypoint/issues</url>
+  <url type="vcs-browser">https://github.com/s1awek/rallypoint</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Server list with ping, mods and filters</caption>
+      <image>https://raw.githubusercontent.com/s1awek/rallypoint/main/data/screenshots/main.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Waiting for missing mods with download progress</caption>
+      <image>https://raw.githubusercontent.com/s1awek/rallypoint/main/data/screenshots/mods.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <branding>
+    <color type="primary" scheme_preference="light">#c9d1b8</color>
+    <color type="primary" scheme_preference="dark">#2c3524</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-01">
+      <description>
+        <p>First public release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

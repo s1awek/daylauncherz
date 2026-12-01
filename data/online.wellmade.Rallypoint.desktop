@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Rallypoint
+GenericName=DayZ Server Browser
+Comment=Find a DayZ server and join it in one click, mods included
+Exec=rallypoint
+Icon=online.wellmade.Rallypoint
+Terminal=false
+Categories=Game;
+Keywords=DayZ;server;browser;launcher;Steam;Workshop;mods;
+StartupNotify=true

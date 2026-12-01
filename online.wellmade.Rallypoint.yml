@@ -1,0 +1,34 @@
+id: online.wellmade.Rallypoint
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: rallypoint
+finish-args:
+  - --share=network        # server list, ping, Workshop sizes
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Steam libraries: read installed mods, create the @<id> mod links in the DayZ folder
+  - --filesystem=~/.steam
+  - --filesystem=~/.local/share/Steam
+  - --filesystem=~/.var/app/com.valvesoftware.Steam/data/Steam
+  - --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam
+  # start the game through the host's Steam and close the official DayZ Launcher if it is open
+  - --talk-name=org.freedesktop.Flatpak
+modules:
+  - name: rallypoint
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/share/rallypoint/rallypoint rallypoint/*.py
+      - install -Dm755 data/rallypoint.sh /app/bin/rallypoint
+      - install -Dm644 data/online.wellmade.Rallypoint.desktop -t /app/share/applications
+      - install -Dm644 data/online.wellmade.Rallypoint.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 data/icons/online.wellmade.Rallypoint.svg -t /app/share/icons/hicolor/scalable/apps
+    sources:
+      - type: dir
+        path: .
+        skip:
+          - .workspace
+          - build-dir
+          - repo

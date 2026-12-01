@@ -1,0 +1,109 @@
+# Rallypoint
+
+A fast server browser for **DayZ on Linux**. Find a server and join it in one click, mods included,
+without the official DayZ Launcher.
+
+![Server list](data/screenshots/main.png)
+
+## Why
+
+On Linux the official DayZ Launcher runs through Proton, and its server list can take minutes to
+fill. Rallypoint lists every public server in a few seconds, measures your ping to each one, tells
+you which mods a server needs and how much you still have to download, and starts the game through
+Steam with the right mods.
+
+## Features
+
+- Every public server in seconds, with search by name, map or address
+- Readable map names (Livonia instead of `enoch`, Chernarus instead of `chernarusplus`)
+- Filters: official or community servers, free slots, first person only, maximum ping
+- Ping measured from your machine; click any column header to sort
+- Mods: how many a server needs, how many you are missing, and the total download size
+- Missing mods: a progress window while Steam downloads them, and the game starts by itself when
+  everything is in
+- Favourites, recently played servers and a blocklist; imports favourites from the official
+  DayZ Launcher on first start
+- If the official DayZ Launcher is open (Steam then refuses to start the game), Rallypoint offers
+  to close it
+- Your Steam launch options for DayZ keep working (MangoHud, FSR, wrappers)
+
+![Waiting for mods](data/screenshots/mods.png)
+
+## Install
+
+### Flatpak bundle
+
+Download `Rallypoint.flatpak` from the [releases page](https://github.com/s1awek/rallypoint/releases)
+and open it with Discover or GNOME Software, or run:
+
+```sh
+flatpak install --user Rallypoint.flatpak
+```
+
+### Build the Flatpak yourself
+
+```sh
+flatpak install --user flathub org.gnome.Sdk//51 org.gnome.Platform//51
+flatpak-builder --user --install --force-clean build-dir online.wellmade.Rallypoint.yml
+flatpak run online.wellmade.Rallypoint
+```
+
+### Run from source
+
+Needs Python 3.10+, GTK 4 and libadwaita 1.5+ with their GObject bindings
+(Debian/Ubuntu: `sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
+
+```sh
+git clone https://github.com/s1awek/rallypoint.git
+cd rallypoint
+python3 -m rallypoint
+```
+
+## How it works
+
+- **Server list**: the public server list of the [DZSA Launcher](https://dayzsalauncher.com) API,
+  cached for 10 minutes.
+- **Ping**: one Steam A2S_INFO query per server, at most 8 at a time, only for servers you can see
+  (or the 500 most populated ones when you filter or sort by ping).
+- **Mod sizes**: the public Steam Web API (`GetPublishedFileDetails`, no key needed).
+- **Joining**: Rallypoint links each Workshop mod into the DayZ folder as `@<workshop id>` and runs
+  `steam -applaunch 221100 -connect=<ip> -port=<port> -mod=@<id>;...`, the same way
+  [dayz-ctl](https://github.com/WoozyMasta/dayz-ctl) does.
+- **Steam folders**: found automatically in `~/.local/share/Steam`, `~/.steam` (including the
+  Debian/Ubuntu `debian-installation`), Flatpak Steam and Snap Steam, and in every extra library
+  listed in `libraryfolders.vdf`. You can point it at another Steam folder in Preferences.
+
+### Flatpak permissions
+
+| Permission | Why |
+|---|---|
+| Network | server list, ping, mod sizes |
+| `~/.steam`, `~/.local/share/Steam`, Flatpak Steam data | read installed mods, create the `@<id>` mod links |
+| `org.freedesktop.Flatpak` (run commands on the host) | start the game through your Steam and close the official DayZ Launcher when it blocks the start |
+
+A Steam library on another drive (for example `/mnt/games`) needs one more permission:
+`flatpak override --user --filesystem=/mnt/games online.wellmade.Rallypoint`.
+
+## Your data
+
+Settings, favourites, history and the blocklist stay on your computer
+(`~/.config/rallypoint`, `~/.local/share/rallypoint`, `~/.cache/rallypoint`, or under
+`~/.var/app/online.wellmade.Rallypoint` for the Flatpak). Nothing is sent anywhere except the
+requests listed above.
+
+## Credits
+
+- [dayz-ctl](https://github.com/WoozyMasta/dayz-ctl) by WoozyMasta showed the way: server list
+  source and the mod link approach.
+- [DZSA Launcher](https://dayzsalauncher.com) for the public server list.
+
+## Legal
+
+Rallypoint is an independent project and is not affiliated with or endorsed by Bohemia
+Interactive. DayZ is a trademark of Bohemia Interactive a.s.
+
+Released under the [MIT licence](LICENSE).
+
+---
+
+Made by [Wellmade.online](https://wellmade.online).
