@@ -59,6 +59,18 @@ cd rallypoint
 python3 -m rallypoint
 ```
 
+### Rallypoint Classic
+
+A second, plain Tk window with the same list, filters, mods and join flow, for desktops without
+GTK 4 or for people who prefer a compact table. It shares favourites, history and the blocklist
+with the main app. Needs only Python 3.10+ with Tk (Debian/Ubuntu: `sudo apt install python3-tk`):
+
+```sh
+python3 -m rallypoint.classic
+```
+
+![Rallypoint Classic](data/screenshots/classic.png)
+
 ## How it works
 
 - **Server list**: the public server list of the [DZSA Launcher](https://dayzsalauncher.com) API,
