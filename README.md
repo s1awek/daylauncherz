@@ -24,7 +24,7 @@ Steam with the right mods.
 - Favourites, recently played servers and a blocklist; imports favourites from the official
   DayZ Launcher on first start
 - If the official DayZ Launcher is open (Steam then refuses to start the game), Rallypoint offers
-  to close it
+  to close it (Flatpak: waits until you close it, then joins)
 - Your Steam launch options for DayZ keep working (MangoHud, FSR, wrappers)
 
 ![Waiting for mods](data/screenshots/mods.png)
@@ -66,9 +66,15 @@ python3 -m rallypoint
 - **Ping**: one Steam A2S_INFO query per server, at most 8 at a time, only for servers you can see
   (or the 500 most populated ones when you filter or sort by ping).
 - **Mod sizes**: the public Steam Web API (`GetPublishedFileDetails`, no key needed).
-- **Joining**: Rallypoint links each Workshop mod into the DayZ folder as `@<workshop id>` and runs
-  `steam -applaunch 221100 -connect=<ip> -port=<port> -mod=@<id>;...`, the same way
-  [dayz-ctl](https://github.com/WoozyMasta/dayz-ctl) does.
+- **Joining**: Rallypoint links each Workshop mod into the DayZ folder as `@<workshop id>` and
+  starts DayZ with `-connect=<ip> -port=<port> -mod=@<id>;...`, the same way
+  [dayz-ctl](https://github.com/WoozyMasta/dayz-ctl) does. Run from source, it calls
+  `steam -applaunch 221100 ...`. The Flatpak cannot run programs outside its sandbox, so it opens a
+  `steam://run/221100//...` link instead, and your Steam may ask you once to confirm the launch
+  options.
+- **Is DayZ running?** Run from source, Rallypoint looks at the process list and can close the
+  official launcher for you. The Flatpak reads Steam's own log (`logs/console_log.txt`) instead,
+  asks you to close the official launcher, and joins as soon as it is gone.
 - **Steam folders**: found automatically in `~/.local/share/Steam`, `~/.steam` (including the
   Debian/Ubuntu `debian-installation`), Flatpak Steam and Snap Steam, and in every extra library
   listed in `libraryfolders.vdf`. You can point it at another Steam folder in Preferences.
@@ -78,8 +84,7 @@ python3 -m rallypoint
 | Permission | Why |
 |---|---|
 | Network | server list, ping, mod sizes |
-| `~/.steam`, `~/.local/share/Steam`, Flatpak Steam data | read installed mods, create the `@<id>` mod links |
-| `org.freedesktop.Flatpak` (run commands on the host) | start the game through your Steam and close the official DayZ Launcher when it blocks the start |
+| `~/.steam`, `~/.local/share/Steam`, Flatpak Steam data | read installed mods, create the `@<id>` mod links, read Steam's log to see whether DayZ is running |
 
 A Steam library on another drive (for example `/mnt/games`) needs one more permission:
 `flatpak override --user --filesystem=/mnt/games online.wellmade.Rallypoint`.

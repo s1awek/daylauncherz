@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+import urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from rallypoint import core  # noqa: E402
@@ -180,6 +181,38 @@ class VdfParser(unittest.TestCase):
         d = core.parse_vdf('"a" { "path" "C:\\\\Games\\\\Steam" "b" { "c" "1" } }')
         self.assertEqual(d["a"]["path"], "C:\\Games\\Steam")
         self.assertEqual(d["a"]["b"]["c"], "1")
+
+
+class SteamLog(unittest.TestCase):
+    GAME = ("'/x/DayZ/DayZLauncher.exe' '-nolauncher' '-nosplash' '-connect=1.2.3.4' '-port=2302'")
+    LAUNCHER = "'/x/DayZ/DayZLauncher.exe'"
+
+    def line(self, what, args, pid):
+        sep = ": " if what == "removed" else " : "
+        return (f'[2026-12-01 18:10:45] Game process {what}{sep}AppID 221100 "MANGOHUD=1 '
+                f'/x/reaper SteamLaunch AppId=221100 -- proton waitforexitandrun  {args}", '
+                f'ProcID {pid}, IP 0.0.0.0:0')
+
+    def test_console_log_states(self):
+        log = "\n".join([self.line("added", self.GAME, 1), self.line("updated", self.GAME, 2)])
+        self.assertEqual(core.parse_console_log(log), "game")
+        log += "\n" + self.line("removed", self.GAME, 2)
+        self.assertIsNone(core.parse_console_log(log))
+        log += "\n" + self.line("added", self.LAUNCHER, 3)
+        self.assertEqual(core.parse_console_log(log), "launcher")
+        other = self.line("added", self.LAUNCHER, 4).replace("AppID 221100", "AppID 440")
+        self.assertEqual(core.parse_console_log(log + "\n" + other), "launcher")
+        self.assertIsNone(core.parse_console_log("nothing here"))
+
+    def test_run_uri(self):
+        u = core.run_uri(["-connect=1.2.3.4", "-mod=@1;@2", "-name=Two Words"])
+        self.assertTrue(u.startswith("steam://run/221100//"))
+        self.assertTrue(u.endswith("/"))
+        body = u[len("steam://run/221100//"):-1]
+        self.assertNotIn(" ", body)
+        self.assertNotIn(";", body)
+        self.assertNotIn("/", body)
+        self.assertEqual(urllib.parse.unquote(body), '-connect=1.2.3.4 -mod=@1;@2 "-name=Two Words"')
 
 
 if __name__ == "__main__":

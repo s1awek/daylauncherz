@@ -23,7 +23,6 @@ SERVERS_API = "https://dayzsalauncher.com/api/v1/launcher/servers/dayz"
 WORKSHOP_API = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/"
 CACHE_TTL = 600  # seconds a downloaded server list is reused
 IN_FLATPAK = os.path.exists("/.flatpak-info")
-HOST = ["flatpak-spawn", "--host"] if IN_FLATPAK else []
 FLATPAK_STEAM = "com.valvesoftware.Steam"
 
 
@@ -312,8 +311,8 @@ class Steam:
 
     def steam_command(self):
         if self.flatpak_steam:
-            return HOST + ["flatpak", "run", FLATPAK_STEAM]
-        return HOST + ["steam"]
+            return ["flatpak", "run", FLATPAK_STEAM]
+        return ["steam"]
 
     def has_mod(self, mid):
         return os.path.isdir(os.path.join(self.workshop_dir, mid))
@@ -375,9 +374,21 @@ def link_mods(steam, s):
             os.symlink(os.path.relpath(os.path.join(steam.workshop_dir, i), steam.game_dir), link)
 
 
+def run_uri(args):
+    """steam://run URI that starts DayZ with these arguments (used inside the Flatpak sandbox,
+    where the desktop portal hands the URI to the Steam installed on the host)."""
+    parts = [f'"{a}"' if " " in a else a for a in args]
+    return f"steam://run/{DAYZ_APPID}//" + urllib.parse.quote(" ".join(parts), safe="") + "/"
+
+
 def launch(steam, s, player="", password=None):
+    """Start DayZ on the server. Returns the command that was run, or, inside the Flatpak
+    sandbox, the steam:// URI the caller has to open through the desktop portal."""
     link_mods(steam, s)
-    cmd = steam.steam_command() + ["-applaunch", DAYZ_APPID] + launch_args(s, player, password)
+    args = launch_args(s, player, password)
+    if IN_FLATPAK:
+        return run_uri(args)
+    cmd = steam.steam_command() + ["-applaunch", DAYZ_APPID] + args
     subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
     return cmd
@@ -406,18 +417,60 @@ def parse_ps(text):
 
 def dayz_processes():
     try:
-        out = subprocess.run(HOST + ["ps", "-eww", "-o", "pid=,comm=,args="], capture_output=True,
+        out = subprocess.run(["ps", "-eww", "-o", "pid=,comm=,args="], capture_output=True,
                              text=True, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return {"launcher": [], "game": [], "reaper": []}
     return parse_ps(out)
 
 
+GAME_PROCESS = re.compile(r'Game process (added|updated|removed)\s*: AppID ' + DAYZ_APPID +
+                          r' "(.*)", ProcID (\d+)')
+
+
+def parse_console_log(text):
+    """What of DayZ runs according to Steam's logs/console_log.txt: "game", "launcher" or None.
+    Steam logs every process it starts and stops; DayZ always starts DayZLauncher.exe, and only
+    the -nolauncher argument makes it go straight into the game."""
+    state = None
+    for line in text.splitlines():
+        m = GAME_PROCESS.search(line)
+        if not m:
+            continue
+        if m.group(1) == "removed":
+            state = None
+        else:
+            state = "game" if "-nolauncher" in m.group(2) else "launcher"
+    return state
+
+
+def dayz_running(steam):
+    """"game", "launcher" or None. Native: from the process list. Flatpak: the sandbox cannot
+    see host processes, so from the Steam log (which can be stale if Steam itself crashed)."""
+    if IN_FLATPAK:
+        if not steam.root:
+            return None
+        path = os.path.join(steam.root, "logs", "console_log.txt")
+        try:
+            with open(path, "rb") as f:
+                f.seek(0, os.SEEK_END)
+                f.seek(max(0, f.tell() - 2_000_000))
+                return parse_console_log(f.read().decode("utf-8", "replace"))
+        except OSError:
+            return None
+    p = dayz_processes()
+    if p["game"]:
+        return "game"
+    if p["launcher"] or p["reaper"]:
+        return "launcher"
+    return None
+
+
 def close_launcher(timeout=30):
     """Stop the official launcher so Steam can start the game; True once nothing of DayZ runs."""
     pids = dayz_processes()["launcher"]
     if pids:
-        subprocess.run(HOST + ["kill", "-TERM"] + [str(p) for p in pids],
+        subprocess.run(["kill", "-TERM"] + [str(p) for p in pids],
                        capture_output=True, timeout=10)
     end = time.time() + timeout
     while time.time() < end:

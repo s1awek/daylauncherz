@@ -763,28 +763,58 @@ class Window(Adw.ApplicationWindow):
         self.start(item, password)
 
     def start(self, item, password):
-        running = core.dayz_processes()
-        if running["game"]:
+        running = core.dayz_running(self.steam)
+        if running == "game":
             self.toast("DayZ is already running. Quit it before joining another server.")
             return
-        if running["launcher"] or running["reaper"]:
+        if running == "launcher":
             # Steam treats the open official launcher as the running game and only focuses it
-            dlg = Adw.AlertDialog(heading="DayZ Launcher is open",
-                                  body="Steam will not start the game while the official DayZ "
-                                       "Launcher is open. Close it and join the server?")
+            if core.IN_FLATPAK:
+                body = ("Steam will not start the game while the official DayZ Launcher is open. "
+                        "Close it, and Rallypoint joins the server as soon as it is gone.")
+                go = "Join when it closes"
+            else:
+                body = ("Steam will not start the game while the official DayZ Launcher is open. "
+                        "Close it and join the server?")
+                go = "Close it and join"
+            dlg = Adw.AlertDialog(heading="DayZ Launcher is open", body=body)
             dlg.add_response("cancel", "Cancel")
-            dlg.add_response("close", "Close it and join")
+            if core.IN_FLATPAK:
+                dlg.add_response("now", "Join now")
+            dlg.add_response("close", go)
             dlg.set_response_appearance("close", Adw.ResponseAppearance.SUGGESTED)
             dlg.set_close_response("cancel")
 
             def done(d, res):
-                if d.choose_finish(res) == "close":
+                r = d.choose_finish(res)
+                if r == "now":
+                    self.do_launch(item, password)
+                elif r == "close" and core.IN_FLATPAK:
+                    self.toast("Waiting for the DayZ Launcher to close...")
+                    self.wait_for_launcher(item, password, time.monotonic() + 180)
+                elif r == "close":
                     self.toast("Closing the DayZ Launcher...")
                     threading.Thread(target=self.close_then_launch, args=(item, password),
                                      daemon=True).start()
             dlg.choose(self, None, done)
             return
         self.do_launch(item, password)
+
+    def wait_for_launcher(self, item, password, deadline):
+        """Flatpak: the sandbox cannot close host programs, so watch the Steam log instead."""
+        def tick():
+            state = core.dayz_running(self.steam)
+            if state is None:
+                GLib.timeout_add_seconds(2, lambda: self.do_launch(item, password) and False)
+                return False
+            if state == "game":
+                self.toast("DayZ started from somewhere else, so Rallypoint did not join.")
+                return False
+            if time.monotonic() > deadline:
+                self.toast("The DayZ Launcher is still open. Close it and press Play again.")
+                return False
+            return True
+        GLib.timeout_add_seconds(1, tick)
 
     def close_then_launch(self, item, password):
         ok = core.close_launcher()
@@ -799,10 +829,12 @@ class Window(Adw.ApplicationWindow):
 
     def do_launch(self, item, password):
         try:
-            core.launch(self.steam, item.s, self.profile.player, password)
+            target = core.launch(self.steam, item.s, self.profile.player, password)
         except OSError as ex:
             self.toast(f"Could not start the game: {ex}")
             return False
+        if isinstance(target, str):
+            self.open_uri(target)  # Flatpak: the portal passes steam://run to the host Steam
         self.profile.remember_join(item.s)
         self.changed_marks(item)
         self.toast("Starting DayZ: " + item.s.get("name", "")[:60])

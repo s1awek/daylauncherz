@@ -14,8 +14,6 @@ finish-args:
   - --filesystem=~/.local/share/Steam
   - --filesystem=~/.var/app/com.valvesoftware.Steam/data/Steam
   - --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam
-  # start the game through the host's Steam and close the official DayZ Launcher if it is open
-  - --talk-name=org.freedesktop.Flatpak
 modules:
   - name: rallypoint
     buildsystem: simple
