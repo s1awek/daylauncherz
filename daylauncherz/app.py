@@ -37,7 +37,7 @@ def ordering(a, b):
 
 
 class ServerItem(GObject.Object):
-    __gtype_name__ = "RallypointServer"
+    __gtype_name__ = "DayLauncherZServer"
     version = GObject.Property(type=int, default=0)
 
     def __init__(self, s):
@@ -225,7 +225,7 @@ class Window(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append("Import favourites from DayZ Launcher", "win.import-favourites")
         menu.append("Preferences", "win.preferences")
-        menu.append("About Rallypoint", "win.about")
+        menu.append("About DayLauncherZ", "win.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
                                        primary=True, tooltip_text="Main menu"))
         view.add_top_bar(header)
@@ -771,7 +771,7 @@ class Window(Adw.ApplicationWindow):
             # Steam treats the open official launcher as the running game and only focuses it
             if core.IN_FLATPAK:
                 body = ("Steam will not start the game while the official DayZ Launcher is open. "
-                        "Close it, and Rallypoint joins the server as soon as it is gone.")
+                        "Close it, and DayLauncherZ joins the server as soon as it is gone.")
                 go = "Join when it closes"
             else:
                 body = ("Steam will not start the game while the official DayZ Launcher is open. "
@@ -808,7 +808,7 @@ class Window(Adw.ApplicationWindow):
                 GLib.timeout_add_seconds(2, lambda: self.do_launch(item, password) and False)
                 return False
             if state == "game":
-                self.toast("DayZ started from somewhere else, so Rallypoint did not join.")
+                self.toast("DayZ started from somewhere else, so DayLauncherZ did not join.")
                 return False
             if time.monotonic() > deadline:
                 self.toast("The DayZ Launcher is still open. Close it and press Play again.")
@@ -940,14 +940,14 @@ class Window(Adw.ApplicationWindow):
         about = Adw.AboutDialog(
             application_name=core.APP_NAME, application_icon=core.APP_ID, version=core.VERSION,
             developer_name="Wellmade.online", website="https://wellmade.online",
-            issue_url="https://github.com/s1awek/rallypoint/issues",
+            issue_url="https://github.com/s1awek/daylauncherz/issues",
             license_type=Gtk.License.MIT_X11,
             comments="Find a DayZ server and join it in one click, mods included.",
             copyright="© 2026 Wellmade.online")
         about.add_credit_section("Server list", ["DZSA Launcher API https://dayzsalauncher.com"])
         about.add_credit_section("Inspired by", ["dayz-ctl by WoozyMasta https://github.com/WoozyMasta/dayz-ctl"])
         about.add_legal_section(
-            "DayZ", "DayZ is a trademark of Bohemia Interactive a.s. Rallypoint is an independent "
+            "DayZ", "DayZ is a trademark of Bohemia Interactive a.s. DayLauncherZ is an independent "
                     "project and is not affiliated with or endorsed by Bohemia Interactive.",
             Gtk.License.CUSTOM, None)
         about.present(self)

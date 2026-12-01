@@ -1,8 +1,8 @@
-id: online.wellmade.Rallypoint
+id: online.wellmade.DayLauncherZ
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
-command: rallypoint
+command: daylauncherz
 finish-args:
   - --share=network        # server list, ping, Workshop sizes
   - --share=ipc
@@ -15,14 +15,14 @@ finish-args:
   - --filesystem=~/.var/app/com.valvesoftware.Steam/data/Steam
   - --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam
 modules:
-  - name: rallypoint
+  - name: daylauncherz
     buildsystem: simple
     build-commands:
-      - install -Dm644 -t /app/share/rallypoint/rallypoint rallypoint/*.py
-      - install -Dm755 data/rallypoint.sh /app/bin/rallypoint
-      - install -Dm644 data/online.wellmade.Rallypoint.desktop -t /app/share/applications
-      - install -Dm644 data/online.wellmade.Rallypoint.metainfo.xml -t /app/share/metainfo
-      - install -Dm644 data/icons/online.wellmade.Rallypoint.svg -t /app/share/icons/hicolor/scalable/apps
+      - install -Dm644 -t /app/share/daylauncherz/daylauncherz daylauncherz/*.py
+      - install -Dm755 data/daylauncherz.sh /app/bin/daylauncherz
+      - install -Dm644 data/online.wellmade.DayLauncherZ.desktop -t /app/share/applications
+      - install -Dm644 data/online.wellmade.DayLauncherZ.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 data/icons/online.wellmade.DayLauncherZ.svg -t /app/share/icons/hicolor/scalable/apps
     sources:
       - type: dir
         path: .

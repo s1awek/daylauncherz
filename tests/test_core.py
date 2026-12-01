@@ -7,7 +7,7 @@ import unittest
 import urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from rallypoint import core  # noqa: E402
+from daylauncherz import core  # noqa: E402
 
 
 def server(ip="1.2.3.4", qport=27016, gport=2302, **kw):

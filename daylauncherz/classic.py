@@ -1,7 +1,7 @@
-"""Rallypoint Classic: a plain Tk window with the same job as the GTK app.
+"""DayLauncherZ Classic: a plain Tk window with the same job as the GTK app.
 
 Browse DayZ servers, see missing mods, join with one click. All data and Steam logic comes
-from rallypoint.core; the profile (favourites, history, blocklist) is shared with the GTK app.
+from daylauncherz.core; the profile (favourites, history, blocklist) is shared with the GTK app.
 """
 import os
 import subprocess
@@ -23,8 +23,8 @@ PING_LIMITS = ("No limit", "40", "60", "80", "100", "150")
 def icon_paths(size):
     here = os.path.dirname(os.path.abspath(__file__))
     return [
-        os.path.join(here, "..", "data", "icons", f"rallypoint-{size}.png"),
-        f"/app/share/rallypoint/icons/rallypoint-{size}.png",
+        os.path.join(here, "..", "data", "icons", f"daylauncherz-{size}.png"),
+        f"/app/share/daylauncherz/icons/daylauncherz-{size}.png",
         f"/usr/share/icons/hicolor/{size}x{size}/apps/{core.APP_ID}.png",
     ]
 
@@ -56,7 +56,7 @@ class App:
         self.mod_sizes = {}  # Workshop id -> bytes, cached for the session
         # 8 parallel queries only, to stay gentle on the network
         self.pool = ThreadPoolExecutor(max_workers=8)
-        root.title("Rallypoint Classic")
+        root.title("DayLauncherZ Classic")
         root.geometry("1250x700")
         style = ttk.Style()
         style.configure("Treeview", rowheight=26, font=("Sans", 11))
@@ -608,7 +608,7 @@ def set_icons(root):
 
 
 def main():
-    root = tk.Tk(className="rallypoint-classic")  # WM_CLASS matches the .desktop file
+    root = tk.Tk(className="daylauncherz-classic")  # WM_CLASS matches the .desktop file
     set_icons(root)
     App(root)
     root.mainloop()

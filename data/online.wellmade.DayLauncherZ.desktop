@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Rallypoint
+Name=DayLauncherZ
 GenericName=DayZ Server Browser
 Comment=Find a DayZ server and join it in one click, mods included
-Exec=rallypoint
-Icon=online.wellmade.Rallypoint
+Exec=daylauncherz
+Icon=online.wellmade.DayLauncherZ
 Terminal=false
 Categories=Game;
 Keywords=DayZ;server;browser;launcher;Steam;Workshop;mods;

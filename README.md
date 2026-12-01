@@ -1,4 +1,4 @@
-# Rallypoint
+# DayLauncherZ
 
 A fast server browser for **DayZ on Linux**. Find a server and join it in one click, mods included,
 without the official DayZ Launcher.
@@ -8,7 +8,7 @@ without the official DayZ Launcher.
 ## Why
 
 On Linux the official DayZ Launcher runs through Proton, and its server list can take minutes to
-fill. Rallypoint lists every public server in a few seconds, measures your ping to each one, tells
+fill. DayLauncherZ lists every public server in a few seconds, measures your ping to each one, tells
 you which mods a server needs and how much you still have to download, and starts the game through
 Steam with the right mods.
 
@@ -23,7 +23,7 @@ Steam with the right mods.
   everything is in
 - Favourites, recently played servers and a blocklist; imports favourites from the official
   DayZ Launcher on first start
-- If the official DayZ Launcher is open (Steam then refuses to start the game), Rallypoint offers
+- If the official DayZ Launcher is open (Steam then refuses to start the game), DayLauncherZ offers
   to close it (Flatpak: waits until you close it, then joins)
 - Your Steam launch options for DayZ keep working (MangoHud, FSR, wrappers)
 
@@ -33,19 +33,19 @@ Steam with the right mods.
 
 ### Flatpak bundle
 
-Download `Rallypoint.flatpak` from the [releases page](https://github.com/s1awek/rallypoint/releases)
+Download `DayLauncherZ.flatpak` from the [releases page](https://github.com/s1awek/daylauncherz/releases)
 and open it with Discover or GNOME Software, or run:
 
 ```sh
-flatpak install --user Rallypoint.flatpak
+flatpak install --user DayLauncherZ.flatpak
 ```
 
 ### Build the Flatpak yourself
 
 ```sh
 flatpak install --user flathub org.gnome.Sdk//51 org.gnome.Platform//51
-flatpak-builder --user --install --force-clean build-dir online.wellmade.Rallypoint.yml
-flatpak run online.wellmade.Rallypoint
+flatpak-builder --user --install --force-clean build-dir online.wellmade.DayLauncherZ.yml
+flatpak run online.wellmade.DayLauncherZ
 ```
 
 ### Run from source
@@ -54,22 +54,22 @@ Needs Python 3.10+, GTK 4 and libadwaita 1.5+ with their GObject bindings
 (Debian/Ubuntu: `sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1`).
 
 ```sh
-git clone https://github.com/s1awek/rallypoint.git
-cd rallypoint
-python3 -m rallypoint
+git clone https://github.com/s1awek/daylauncherz.git
+cd daylauncherz
+python3 -m daylauncherz
 ```
 
-### Rallypoint Classic
+### DayLauncherZ Classic
 
 A second, plain Tk window with the same list, filters, mods and join flow, for desktops without
 GTK 4 or for people who prefer a compact table. It shares favourites, history and the blocklist
 with the main app. Needs only Python 3.10+ with Tk (Debian/Ubuntu: `sudo apt install python3-tk`):
 
 ```sh
-python3 -m rallypoint.classic
+python3 -m daylauncherz.classic
 ```
 
-![Rallypoint Classic](data/screenshots/classic.png)
+![DayLauncherZ Classic](data/screenshots/classic.png)
 
 ## How it works
 
@@ -78,13 +78,13 @@ python3 -m rallypoint.classic
 - **Ping**: one Steam A2S_INFO query per server, at most 8 at a time, only for servers you can see
   (or the 500 most populated ones when you filter or sort by ping).
 - **Mod sizes**: the public Steam Web API (`GetPublishedFileDetails`, no key needed).
-- **Joining**: Rallypoint links each Workshop mod into the DayZ folder as `@<workshop id>` and
+- **Joining**: DayLauncherZ links each Workshop mod into the DayZ folder as `@<workshop id>` and
   starts DayZ with `-connect=<ip> -port=<port> -mod=@<id>;...`, the same way
   [dayz-ctl](https://github.com/WoozyMasta/dayz-ctl) does. Run from source, it calls
   `steam -applaunch 221100 ...`. The Flatpak cannot run programs outside its sandbox, so it opens a
   `steam://run/221100//...` link instead, and your Steam may ask you once to confirm the launch
   options.
-- **Is DayZ running?** Run from source, Rallypoint looks at the process list and can close the
+- **Is DayZ running?** Run from source, DayLauncherZ looks at the process list and can close the
   official launcher for you. The Flatpak reads Steam's own log (`logs/console_log.txt`) instead,
   asks you to close the official launcher, and joins as soon as it is gone.
 - **Steam folders**: found automatically in `~/.local/share/Steam`, `~/.steam` (including the
@@ -99,13 +99,13 @@ python3 -m rallypoint.classic
 | `~/.steam`, `~/.local/share/Steam`, Flatpak Steam data | read installed mods, create the `@<id>` mod links, read Steam's log to see whether DayZ is running |
 
 A Steam library on another drive (for example `/mnt/games`) needs one more permission:
-`flatpak override --user --filesystem=/mnt/games online.wellmade.Rallypoint`.
+`flatpak override --user --filesystem=/mnt/games online.wellmade.DayLauncherZ`.
 
 ## Your data
 
 Settings, favourites, history and the blocklist stay on your computer
-(`~/.config/rallypoint`, `~/.local/share/rallypoint`, `~/.cache/rallypoint`, or under
-`~/.var/app/online.wellmade.Rallypoint` for the Flatpak). Nothing is sent anywhere except the
+(`~/.config/daylauncherz`, `~/.local/share/daylauncherz`, `~/.cache/daylauncherz`, or under
+`~/.var/app/online.wellmade.DayLauncherZ` for the Flatpak). Nothing is sent anywhere except the
 requests listed above.
 
 ## Credits
@@ -116,7 +116,7 @@ requests listed above.
 
 ## Legal
 
-Rallypoint is an independent project and is not affiliated with or endorsed by Bohemia
+DayLauncherZ is an independent project and is not affiliated with or endorsed by Bohemia
 Interactive. DayZ is a trademark of Bohemia Interactive a.s.
 
 Released under the [MIT licence](LICENSE).

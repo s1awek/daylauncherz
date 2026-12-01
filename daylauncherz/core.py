@@ -13,10 +13,10 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-APP_ID = "online.wellmade.Rallypoint"
-APP_NAME = "Rallypoint"
+APP_ID = "online.wellmade.DayLauncherZ"
+APP_NAME = "DayLauncherZ"
 VERSION = "0.1.0"
-USER_AGENT = f"{APP_NAME}/{VERSION} (+https://github.com/s1awek/rallypoint)"
+USER_AGENT = f"{APP_NAME}/{VERSION} (+https://github.com/s1awek/daylauncherz)"
 
 DAYZ_APPID = "221100"
 SERVERS_API = "https://dayzsalauncher.com/api/v1/launcher/servers/dayz"
@@ -32,9 +32,9 @@ def _xdg(var, default):
     return os.environ.get(var) or os.path.expanduser(default)
 
 
-CONFIG_DIR = os.path.join(_xdg("XDG_CONFIG_HOME", "~/.config"), "rallypoint")
-DATA_DIR = os.path.join(_xdg("XDG_DATA_HOME", "~/.local/share"), "rallypoint")
-CACHE_DIR = os.path.join(_xdg("XDG_CACHE_HOME", "~/.cache"), "rallypoint")
+CONFIG_DIR = os.path.join(_xdg("XDG_CONFIG_HOME", "~/.config"), "daylauncherz")
+DATA_DIR = os.path.join(_xdg("XDG_DATA_HOME", "~/.local/share"), "daylauncherz")
+CACHE_DIR = os.path.join(_xdg("XDG_CACHE_HOME", "~/.cache"), "daylauncherz")
 SETTINGS_FILE = os.path.join(CONFIG_DIR, "settings.json")
 PROFILE_FILE = os.path.join(DATA_DIR, "profile.json")
 SERVERS_CACHE = os.path.join(CACHE_DIR, "servers.json")
