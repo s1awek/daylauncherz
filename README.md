@@ -31,6 +31,17 @@ Steam with the right mods.
 
 ## Install
 
+### Flatpak (recommended)
+
+Open [this install link](https://s1awek.github.io/daylauncherz/online.wellmade.DayLauncherZ.flatpakref)
+with Discover or GNOME Software, or run:
+
+```sh
+flatpak install --user https://s1awek.github.io/daylauncherz/online.wellmade.DayLauncherZ.flatpakref
+```
+
+Updates then arrive through your software centre. The GNOME runtime comes from Flathub.
+
 ### Flatpak bundle
 
 Download `DayLauncherZ.flatpak` from the [releases page](https://github.com/s1awek/daylauncherz/releases)
@@ -119,7 +130,7 @@ requests listed above.
 DayLauncherZ is an independent project and is not affiliated with or endorsed by Bohemia
 Interactive. DayZ is a trademark of Bohemia Interactive a.s.
 
-Released under the [MIT licence](LICENSE).
+Released under the [MIT licence](LICENSE). The code was written with the help of AI.
 
 ---
 

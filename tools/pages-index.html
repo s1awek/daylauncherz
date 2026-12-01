@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DayLauncherZ: DayZ server browser for Linux</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg: #f4f3ee; --fg: #1d2118; --muted: #5b6352; --card: #ffffff; --line: #dcdccf; --accent: #c85a26; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171b14; --fg: #e8e6da; --muted: #a4ab98; --card: #20261b; --line: #343c2c; --accent: #e8814d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, sans-serif; padding: 0 16px; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 0 64px; }
+  header { display: flex; gap: 18px; align-items: center; }
+  header img { width: 72px; height: 72px; }
+  h1 { margin: 0; font-size: 2rem; letter-spacing: -0.01em; }
+  .tag { margin: 2px 0 0; color: var(--muted); }
+  .shot { width: 100%; border-radius: 10px; border: 1px solid var(--line); margin: 28px 0 8px; }
+  h2 { font-size: 1.15rem; margin: 36px 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600;
+         padding: 10px 18px; border-radius: 8px; margin: 4px 0 12px; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 8px 0 0; }
+  code { font: 14px/1.5 ui-monospace, monospace; }
+  ul { padding-left: 20px; }
+  a { color: var(--accent); }
+  footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.png" alt="">
+    <div>
+      <h1>DayLauncherZ</h1>
+      <p class="tag">Find a DayZ server and join it in one click, mods included. For Linux.</p>
+    </div>
+  </header>
+
+  <img class="shot" src="https://raw.githubusercontent.com/s1awek/daylauncherz/main/data/screenshots/main.png"
+       alt="DayLauncherZ server list with ping, mods and filters">
+
+  <h2>Install</h2>
+  <div class="card">
+    <a class="btn" href="online.wellmade.DayLauncherZ.flatpakref">Install with Discover or GNOME Software</a>
+    <div>or in a terminal:</div>
+    <pre><code>flatpak install --user https://s1awek.github.io/daylauncherz/online.wellmade.DayLauncherZ.flatpakref</code></pre>
+    <p>Updates come through your software centre like any other Flatpak. The GNOME runtime is installed from Flathub.</p>
+  </div>
+
+  <h2>What it does</h2>
+  <ul>
+    <li>Every public server in seconds, with search, ping and filters</li>
+    <li>Readable map names, official and community servers, free slots, first person</li>
+    <li>Which mods a server needs and how much you still have to download</li>
+    <li>Waits for Steam to download missing mods, then starts the game by itself</li>
+    <li>Favourites, recently played servers and a blocklist</li>
+  </ul>
+
+  <p>Source code, a Tk version and build instructions: <a href="https://github.com/s1awek/daylauncherz">github.com/s1awek/daylauncherz</a>.</p>
+
+  <footer>
+    DayLauncherZ is an independent project and is not affiliated with or endorsed by Bohemia Interactive.
+    DayZ is a trademark of Bohemia Interactive a.s.<br>
+    Made by <a href="https://wellmade.online">Wellmade.online</a>.
+  </footer>
+</main>
+</body>
+</html>
