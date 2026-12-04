@@ -17,8 +17,11 @@ Steam with the right mods.
 - Every public server in seconds, with search by name, map or address
 - Readable map names (Livonia instead of `enoch`, Chernarus instead of `chernarusplus`)
 - Filters: official or community servers, free slots, first person only, maximum ping
-- Ping measured from your machine; click any column header to sort
-- Mods: how many a server needs, how many you are missing, and the total download size
+- Ping measured from your machine, with a progress line while it runs; click any column header to
+  sort, and a ping sort keeps itself in order as the answers come in
+- Refresh one server (Shift+F5) to see its current players, map and mods and ping it again
+- Mods: how many a server needs, how many you are missing, and the total download size; each
+  missing mod links to its Steam Workshop page, so you can see what it does
 - Missing mods: a progress window while Steam downloads them, and the game starts by itself when
   everything is in
 - Favourites, recently played servers and a blocklist; imports favourites from the official
@@ -86,8 +89,12 @@ python3 -m daylauncherz.classic
 
 - **Server list**: the public server list of the [DZSA Launcher](https://dayzsalauncher.com) API,
   cached for 10 minutes.
-- **Ping**: one Steam A2S_INFO query per server, at most 8 at a time, only for servers you can see
-  (or the 500 most populated ones when you filter or sort by ping).
+- **Ping**: one Steam A2S_INFO query per server from a single socket, about 50 a second, only for
+  servers you can see (or the 500 most populated ones when you filter or sort by ping). A server
+  that stays silent gets a second, longer try before it shows "no reply". The reply is timed by the
+  kernel's receive timestamp, so a busy window does not add to the ping.
+- **Refreshing one server**: the server's current details come from the DZSA Launcher API's query
+  for that one server, and its ping is measured again.
 - **Mod sizes**: the public Steam Web API (`GetPublishedFileDetails`, no key needed).
 - **Joining**: DayLauncherZ links each Workshop mod into the DayZ folder as `@<workshop id>` and
   starts DayZ with `-connect=<ip> -port=<port> -mod=@<id>;...`, the same way

@@ -2,12 +2,16 @@
 
 Kept free of GTK so it can be tested and reused from a terminal.
 """
+import collections
 import json
 import os
 import re
+import select
 import shlex
 import socket
+import struct
 import subprocess
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -483,6 +487,7 @@ def close_launcher(timeout=30):
 # ---------------------------------------------------------------- network helpers
 
 A2S_INFO = b"\xff\xff\xff\xffTSource Engine Query\x00"
+SO_TIMESTAMPNS = getattr(socket, "SO_TIMESTAMPNS", 35)  # Linux value; also the cmsg type
 
 
 def ping(ip, port, timeout=1.5):
@@ -498,6 +503,169 @@ def ping(ip, port, timeout=1.5):
         return None
     finally:
         s.close()
+
+
+class Pinger:
+    """Pings many servers from one UDP socket, paced, with a second, longer try for silent ones.
+
+    One thread and one socket instead of a thread per query: a silent server only costs its
+    timeout window, not a blocked worker, so hundreds of dead servers do not hold up the live
+    ones. Replies are timed by the kernel's receive timestamp where available, so a busy UI
+    thread holding the interpreter does not add to the measured ping.
+    `on_result(key, ms_or_None)` is called from the pinger thread.
+    """
+
+    def __init__(self, on_result, rate=50, timeouts=(1.5, 3.0)):
+        self.on_result = on_result
+        self.interval = 1.0 / rate
+        self.timeouts = timeouts
+        self.lock = threading.Lock()
+        self.queue = collections.deque()  # (key, attempt)
+        self.waiting = set()  # keys queued or in flight
+        self.inflight = {}  # key -> (sent at, attempt)
+        self.wake = threading.Event()
+        self.stopped = False
+        self.thread = None
+
+    def __contains__(self, key):
+        with self.lock:
+            return key in self.waiting
+
+    def pending(self):
+        with self.lock:
+            return len(self.waiting)
+
+    def request(self, key, urgent=False):
+        """Queue a ping; urgent ones (a row on screen, a refresh) jump the queue."""
+        with self.lock:
+            if key in self.waiting:
+                return False
+            self.waiting.add(key)
+            (self.queue.appendleft if urgent else self.queue.append)((key, 0))
+            if self.thread is None:
+                self.thread = threading.Thread(target=self._run, daemon=True)
+                self.thread.start()
+        self.wake.set()
+        return True
+
+    def clear(self):
+        """Forget everything not answered yet (a new server list replaces the old one)."""
+        with self.lock:
+            self.queue.clear()
+            self.inflight.clear()
+            self.waiting.clear()
+
+    def stop(self):
+        self.stopped = True
+        self.wake.set()
+
+    def _finish(self, key, ms):
+        with self.lock:
+            if key not in self.waiting:
+                return  # cleared meanwhile
+            self.waiting.discard(key)
+        self.on_result(key, ms)
+
+    def _run(self):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+        except OSError:
+            pass
+        stamps = False
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, SO_TIMESTAMPNS, 1)
+            stamps = True
+        except OSError:
+            pass
+        sock.setblocking(False)
+        next_send = time.monotonic()
+        try:
+            while not self.stopped:
+                now = time.monotonic()
+                while now >= next_send:
+                    with self.lock:
+                        job = self.queue.popleft() if self.queue else None
+                    if job is None:
+                        break
+                    key, attempt = job
+                    try:
+                        sent_wall = time.time()
+                        sock.sendto(A2S_INFO, key)
+                    except (OSError, TypeError, ValueError):
+                        self._finish(key, None)
+                        continue
+                    with self.lock:
+                        self.inflight[key] = (now, attempt, sent_wall)
+                    next_send = max(next_send + self.interval, now - self.interval)
+                retry, silent = [], []
+                with self.lock:
+                    for key, (sent, attempt, _wall) in list(self.inflight.items()):
+                        if now - sent > self.timeouts[attempt]:
+                            del self.inflight[key]
+                            if attempt + 1 < len(self.timeouts):
+                                retry.append((key, attempt + 1))
+                            else:
+                                silent.append(key)
+                    self.queue.extendleft(reversed(retry))
+                    busy = bool(self.queue) or bool(self.inflight)
+                    deadlines = [s + self.timeouts[a] for s, a, _w in self.inflight.values()]
+                for key in silent:
+                    self._finish(key, None)
+                if not busy:
+                    self.wake.wait(1.0)
+                    self.wake.clear()
+                    next_send = time.monotonic()
+                    continue
+                wait = 0.2
+                if self.queue:
+                    wait = min(wait, max(0.0, next_send - now))
+                if deadlines:
+                    wait = min(wait, max(0.0, min(deadlines) - now))
+                ready, _, _ = select.select([sock], [], [], wait)
+                if not ready:
+                    continue
+                while True:
+                    try:
+                        _data, anc, _flags, addr = sock.recvmsg(4096, 64)
+                    except (BlockingIOError, InterruptedError):
+                        break
+                    except OSError:
+                        break
+                    got = time.time()
+                    for level, kind, raw in anc if stamps else ():
+                        if level == socket.SOL_SOCKET and kind == SO_TIMESTAMPNS and len(raw) >= 16:
+                            sec, nsec = struct.unpack("ll", raw[:16])
+                            got = sec + nsec / 1e9
+                    key = (addr[0], addr[1])
+                    with self.lock:
+                        entry = self.inflight.pop(key, None)
+                    if entry is not None:
+                        self._finish(key, max(1, int((got - entry[2]) * 1000)))
+        finally:
+            sock.close()
+
+
+SERVER_QUERY_API = "https://dayzsalauncher.com/api/v1/query/{ip}/{port}"
+
+
+def parse_server_query(data):
+    """One server's current details from the DZSA query answer; ValueError when unusable."""
+    d = json.loads(data)
+    if not isinstance(d, dict) or d.get("status") not in (0, None):
+        raise ValueError("the server did not answer")
+    s = d.get("result")
+    if not isinstance(s, dict) or not s.get("endpoint") or not s.get("gamePort"):
+        raise ValueError("the server did not answer")
+    return s
+
+
+def query_server(ip, port, timeout=15):
+    """Fresh details of one server (players, map, mods...), same shape as a server list entry."""
+    url = SERVER_QUERY_API.format(ip=urllib.parse.quote(str(ip)), port=int(port))
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return parse_server_query(r.read())
 
 
 def workshop_sizes(ids):

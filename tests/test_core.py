@@ -215,5 +215,134 @@ class SteamLog(unittest.TestCase):
         self.assertEqual(urllib.parse.unquote(body), '-connect=1.2.3.4 -mod=@1;@2 "-name=Two Words"')
 
 
+class FakeServer:
+    """UDP server on localhost: answers A2S queries, or ignores the first `skip` of them."""
+
+    def __init__(self, skip=0, silent=False, delay=0.0):
+        import socket
+        import threading
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.settimeout(0.1)
+        self.key = self.sock.getsockname()
+        self.skip, self.silent, self.delay = skip, silent, delay
+        self.got = 0
+        self.stop = False
+        self.t = threading.Thread(target=self.run, daemon=True)
+        self.t.start()
+
+    def run(self):
+        import time
+        while not self.stop:
+            try:
+                data, addr = self.sock.recvfrom(4096)
+            except OSError:
+                continue
+            self.got += 1
+            if self.silent or self.got <= self.skip:
+                continue
+            time.sleep(self.delay)
+            self.sock.sendto(b"\xff\xff\xff\xffI" + b"x" * 40, addr)
+
+    def close(self):
+        self.stop = True
+        self.t.join(1)
+        self.sock.close()
+
+
+class PingerTest(unittest.TestCase):
+    def run_pinger(self, servers, rate=200, timeouts=(0.3, 0.6), wait=5.0):
+        import threading
+        import time
+        results, times, done = {}, {}, threading.Event()
+        t0 = time.monotonic()
+
+        def on_result(key, ms):
+            results[key] = ms
+            times[key] = time.monotonic() - t0
+            if len(results) == len(servers):
+                done.set()
+        p = core.Pinger(on_result, rate=rate, timeouts=timeouts)
+        for f in servers:
+            p.request(f.key)
+        done.wait(wait)
+        p.stop()
+        for f in servers:
+            f.close()
+        return results, times, p
+
+    def test_answer_silence_and_second_try(self):
+        live, dead, late = FakeServer(), FakeServer(silent=True), FakeServer(skip=1)
+        res, _, p = self.run_pinger([live, dead, late])
+        self.assertIsInstance(res[live.key], int)
+        self.assertIsNone(res[dead.key])
+        self.assertEqual(dead.got, 2, "a silent server gets exactly two queries")
+        self.assertIsInstance(res[late.key], int, "answer to the second query counts")
+        self.assertEqual(live.got, 1)
+        self.assertEqual(p.pending(), 0)
+
+    def test_silent_servers_do_not_hold_up_live_ones(self):
+        dead = [FakeServer(silent=True) for _ in range(30)]
+        live = FakeServer()
+        res, times, _ = self.run_pinger(dead + [live], rate=400, timeouts=(0.5, 0.8))
+        self.assertIsInstance(res[live.key], int)
+        self.assertLess(times[live.key], 0.4, "the live server answers before any timeout")
+        self.assertTrue(all(res[d.key] is None for d in dead))
+
+    def test_round_trip_is_measured(self):
+        slow = FakeServer(delay=0.15)
+        res, _, _ = self.run_pinger([slow], timeouts=(0.5, 0.5))
+        self.assertGreaterEqual(res[slow.key], 140)
+        self.assertLess(res[slow.key], 400)
+
+    def test_busy_interpreter_does_not_inflate_ping(self):
+        import subprocess
+        import threading
+        import time
+        # the fake server runs in its own process, so it answers while this one is busy
+        code = ("import socket,time\n"
+                "s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('127.0.0.1',0))\n"
+                "print(s.getsockname()[1],flush=True)\n"
+                "d,a=s.recvfrom(4096);time.sleep(0.05);s.sendto(b'\\xff\\xff\\xff\\xffIx',a)\n")
+        proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+        try:
+            key = ("127.0.0.1", int(proc.stdout.readline()))
+            got, done = {}, threading.Event()
+            p = core.Pinger(lambda k, ms: (got.update({k: ms}), done.set()), timeouts=(2.0, 2.0))
+            p.request(key)
+            time.sleep(0.01)
+            t0 = time.monotonic()
+            sum(range(80_000_000))  # one long C call: holds the interpreter lock, like a big re-sort
+            held = time.monotonic() - t0
+            done.wait(3)
+            p.stop()
+        finally:
+            proc.kill()
+            proc.wait()
+        self.assertGreater(held, 0.2, "the busy spell must outlast the reply")
+        self.assertGreaterEqual(got[key], 45)
+        self.assertLess(got[key], 150, "ping is timed by the kernel, not by when Python got to it")
+
+    def test_duplicate_and_clear(self):
+        p = core.Pinger(lambda *_: None)
+        self.assertTrue(p.request(("127.0.0.1", 9)))
+        self.assertFalse(p.request(("127.0.0.1", 9)), "a queued server is not queued twice")
+        self.assertIn(("127.0.0.1", 9), p)
+        p.clear()
+        self.assertEqual(p.pending(), 0)
+        p.stop()
+
+
+class ServerQuery(unittest.TestCase):
+    def test_parse(self):
+        good = json.dumps({"status": 0, "result": server(players=33)}).encode()
+        self.assertEqual(core.parse_server_query(good)["players"], 33)
+        stale = json.dumps({"status": 1, "result": server()}).encode()
+        for bad in (b'{"status": 1, "error": "Timeout has occurred"}', stale, b'{"status": 0}',
+                    b'{"status": 0, "result": {"name": "x"}}', b"[]", b"<html>"):
+            with self.assertRaises(ValueError, msg=bad):
+                core.parse_server_query(bad)
+
+
 if __name__ == "__main__":
     unittest.main()

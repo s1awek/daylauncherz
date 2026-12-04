@@ -3,7 +3,6 @@ import os
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 import gi
 
@@ -19,6 +18,8 @@ PINGS = [("Any ping", 0), ("Ping up to 40 ms", 40), ("Ping up to 60 ms", 60),
          ("Ping up to 80 ms", 80), ("Ping up to 100 ms", 100), ("Ping up to 150 ms", 150)]
 STYLES = ["Follow system", "Light", "Dark"]
 PING_BATCH = 500  # servers pinged up front when a ping filter or ping sort needs numbers
+UI_TICK_MS = 1000  # how often answers re-sort the list and update the progress line
+WORKSHOP_PAGE = "https://steamcommunity.com/sharedfiles/filedetails/?id={}"
 
 CSS = b"""
 .play-button { font-size: 1.25em; font-weight: bold; padding: 10px 40px; }
@@ -47,6 +48,11 @@ class ServerItem(GObject.Object):
         self.mods = core.mod_ids(s)
         self.measured = False
         self.ms = None
+        self.refreshed = None  # time of the last single-server refresh
+
+    def update(self, s):
+        self.s = s
+        self.mods = core.mod_ids(s)
 
     def touch(self):
         self.version += 1
@@ -196,11 +202,14 @@ class Window(Adw.ApplicationWindow):
         self.installed = self.steam.installed_mods()
         self.items = []
         self.mod_sizes = {}
-        self.pending = set()
+        self.by_key = {}
         self.waiting = None
         self.list_age = None
         self.loading = False
-        self.pool = ThreadPoolExecutor(max_workers=8)  # small on purpose: no ping flood
+        self.refreshing = set()
+        self.pinger = core.Pinger(lambda k, ms: GLib.idle_add(self.got_ping, k, ms))
+        self.ping_total = self.ping_done = 0
+        self.ui_tick_id = 0
         self.cache_marks()
         self.apply_style()
 
@@ -247,6 +256,7 @@ class Window(Adw.ApplicationWindow):
         for name, cb in (("import-favourites", self.import_favourites),
                          ("preferences", self.show_preferences), ("about", self.show_about),
                          ("refresh", lambda: self.reload(True)),
+                         ("refresh-server", self.refresh_server),
                          ("search", lambda: self.search.grab_focus())):
             act = Gio.SimpleAction.new(name, None)
             act.connect("activate", lambda *_a, cb=cb: cb())
@@ -285,6 +295,9 @@ class Window(Adw.ApplicationWindow):
         self.status = Gtk.Label(xalign=1, hexpand=True, ellipsize=Pango.EllipsizeMode.START)
         self.status.add_css_class("dim-label")
         bar.append(self.status)
+        self.spinner = Adw.Spinner() if hasattr(Adw, "Spinner") else Gtk.Spinner(spinning=True)
+        self.spinner.set_visible(False)
+        bar.append(self.spinner)
         return bar
 
     def build_list(self):
@@ -338,8 +351,9 @@ class Window(Adw.ApplicationWindow):
         self.d_info.add_css_class("dim-label")
         self.d_download = Gtk.Label(xalign=0, wrap=True)
         self.d_download.add_css_class("download-line")
-        self.d_missing = Gtk.Label(xalign=0, wrap=True, lines=2, ellipsize=Pango.EllipsizeMode.END)
-        self.d_missing.add_css_class("dim-label")
+        self.d_missing = Gtk.Label(xalign=0, wrap=True, lines=3, ellipsize=Pango.EllipsizeMode.END,
+                                   use_markup=True)
+        self.d_missing.connect("activate-link", lambda _l, uri: self.open_uri(uri) or True)
         for w in (self.d_title, self.d_info, self.d_download, self.d_missing):
             box.append(w)
 
@@ -353,9 +367,13 @@ class Window(Adw.ApplicationWindow):
         self.fav_btn.connect("clicked", lambda *_: self.toggle_fav())
         self.block_btn = Gtk.Button(label="Block")
         self.block_btn.connect("clicked", lambda *_: self.toggle_block())
+        self.refresh_btn = Gtk.Button(label="Refresh server",
+                                      tooltip_text="Fetch the current players, map and mods of this "
+                                                   "server and ping it again (Shift+F5)")
+        self.refresh_btn.connect("clicked", lambda *_: self.refresh_server())
         self.mods_btn = Gtk.Button(label="Open missing mods in Steam")
         self.mods_btn.connect("clicked", lambda *_: self.open_missing())
-        for b in (self.play_btn, self.fav_btn, self.block_btn, self.mods_btn):
+        for b in (self.play_btn, self.fav_btn, self.block_btn, self.refresh_btn, self.mods_btn):
             row.append(b)
         box.append(row)
         self.show_details()
@@ -491,6 +509,13 @@ class Window(Adw.ApplicationWindow):
         return ordering(k(a), k(b))
 
     def on_sort_changed(self):
+        # Re-sorting by new answers also emits "changed"; only a new column or direction counts,
+        # otherwise every re-sort would queue another batch and rewrite the settings file.
+        sorter = self.cv.get_sorter()
+        now = (sorter.get_primary_sort_column(), sorter.get_primary_sort_order())
+        if now == getattr(self, "last_sort", None):
+            return
+        self.last_sort = now
         self.save_settings()
         if self.sort_needs_ping():
             self.ping_batch()
@@ -546,8 +571,14 @@ class Window(Adw.ApplicationWindow):
 
     def update_status(self):
         n, total = self.filtered.get_n_items(), len(self.items)
+        pinging = self.pinger.pending()
+        self.spinner.set_visible(self.loading or bool(pinging))
         if self.loading:
             txt = "Downloading server list..."
+        elif pinging:
+            done = min(self.ping_done, self.ping_total)
+            txt = f"Measuring ping: {done:,} of {max(self.ping_total, done + pinging):,}  ·  " \
+                  f"{n:,} of {total:,} servers"
         elif not total:
             txt = ""
         else:
@@ -558,24 +589,36 @@ class Window(Adw.ApplicationWindow):
 
     # ------------------------------------------------------------ ping
 
-    def request_ping(self, item):
-        if item.measured or item.k in self.pending:
+    def request_ping(self, item, urgent=True):
+        if item.measured:
             return
-        self.pending.add(item.k)
-        self.pool.submit(self.ping_one, item)
+        if self.pinger.request(item.k, urgent):
+            self.ping_total += 1
+            self.schedule_ui_tick()
 
-    def ping_one(self, item):
-        ms = core.ping(*item.k)
-        GLib.idle_add(self.got_ping, item, ms)
+    def got_ping(self, key, ms):
+        self.ping_done += 1
+        for item in self.by_key.get(key, ()):
+            item.measured, item.ms = True, ms
+            item.touch()
+        self.schedule_ui_tick()
+        return False
 
-    def got_ping(self, item, ms):
-        self.pending.discard(item.k)
-        item.measured, item.ms = True, ms
-        item.touch()
-        if not self.pending and (self.max_ping() or self.sort_needs_ping()):
+    def schedule_ui_tick(self):
+        if not self.ui_tick_id:
+            self.ui_tick_id = GLib.timeout_add(UI_TICK_MS, self.ui_tick)
+
+    def ui_tick(self):
+        """Re-sort and re-filter by the answers so far, at most a few times a second."""
+        self.ui_tick_id = 0
+        if self.max_ping() or self.sort_needs_ping():
             self.filter.changed(Gtk.FilterChange.DIFFERENT)
             self.columns["ping"].get_sorter().changed(Gtk.SorterChange.DIFFERENT)
-            self.update_status()
+        if not self.pinger.pending():
+            self.ping_total = self.ping_done = 0
+        else:
+            self.schedule_ui_tick()
+        self.update_status()
         return False
 
     def ping_batch(self):
@@ -584,7 +627,7 @@ class Window(Adw.ApplicationWindow):
         cands = [c for c in cands if not c.measured]
         cands.sort(key=lambda it: -it.s.get("players", 0))
         for it in cands[:PING_BATCH]:
-            self.request_ping(it)
+            self.request_ping(it, urgent=False)
 
     # ------------------------------------------------------------ data
 
@@ -609,8 +652,12 @@ class Window(Adw.ApplicationWindow):
             self.toast(f"Could not download the server list: {err}")
             return False
         self.installed = self.steam.installed_mods()
-        self.pending.clear()
+        self.pinger.clear()
+        self.ping_total = self.ping_done = 0
         self.items = [ServerItem(s) for s in servers]
+        self.by_key = {}
+        for it in self.items:
+            self.by_key.setdefault(it.k, []).append(it)
         self.list_age = age
         self.store.splice(0, self.store.get_n_items(), self.items)
         self.update_status()
@@ -626,6 +673,9 @@ class Window(Adw.ApplicationWindow):
         has = item is not None
         for b in (self.play_btn, self.fav_btn, self.block_btn):
             b.set_sensitive(has)
+        self.refresh_btn.set_sensitive(has and item.k not in self.refreshing)
+        self.refresh_btn.set_label("Refreshing..." if has and item.k in self.refreshing
+                                   else "Refresh server")
         if not has:
             self.d_title.set_label("Select a server")
             self.d_info.set_label("Double-click a server or press Play to join.")
@@ -647,12 +697,16 @@ class Window(Adw.ApplicationWindow):
         last = self.played.get(item.k)
         if last:
             parts.append("you last joined " + time.strftime("%d %b %H:%M", time.localtime(last)))
+        if item.refreshed:
+            parts.append("refreshed at " + time.strftime("%H:%M:%S", time.localtime(item.refreshed)))
         self.d_info.set_label("  ·  ".join(parts))
         self.fav_btn.set_label("Remove from favourites" if item.k in self.favs else "Add to favourites")
         self.block_btn.set_label("Unblock" if item.k in self.blocked else "Block")
         miss = self.missing(item)
         self.mods_btn.set_visible(bool(miss))
-        self.d_missing.set_label(("Missing: " + ", ".join(n for _, n in miss)) if miss else "")
+        links = ", ".join('<a href="{}">{}</a>'.format(WORKSHOP_PAGE.format(i), GLib.markup_escape_text(n))
+                          for i, n in miss)
+        self.d_missing.set_markup(("Missing (click a name to see the mod): " + links) if miss else "")
         self.show_download_size(item)
 
     def show_download_size(self, item):
@@ -686,6 +740,49 @@ class Window(Adw.ApplicationWindow):
             self.mod_sizes.setdefault(i, 0)  # unknown item: do not ask again
         if self.selected() is item:
             self.show_download_size(item)
+        return False
+
+    def refresh_server(self):
+        """Fresh details of the selected server from the server list service, and a new ping."""
+        item = self.selected()
+        if item is None or item.k in self.refreshing:
+            return
+        self.refreshing.add(item.k)
+        for it in self.by_key.get(item.k, [item]):
+            it.measured, it.ms = False, None
+            it.touch()
+        if self.pinger.request(item.k, urgent=True):
+            self.ping_total += 1
+        self.schedule_ui_tick()
+        self.show_details()
+
+        def work():
+            try:
+                s, err = core.query_server(*item.k), None
+            except Exception as ex:  # network, JSON, offline server
+                s, err = None, ex
+            GLib.idle_add(self.got_server, item, s, err)
+        threading.Thread(target=work, daemon=True).start()
+
+    def got_server(self, item, s, err):
+        self.refreshing.discard(item.k)
+        if s is None:
+            self.toast("Could not refresh this server: it did not answer. "
+                       "It may be offline or restarting.")
+        else:
+            for it in self.by_key.get(item.k, [item]):
+                it.update(s)
+                it.refreshed = time.time()
+                it.touch()
+            self.filter.changed(Gtk.FilterChange.DIFFERENT)
+            col = self.cv.get_sorter().get_primary_sort_column()
+            if col is not None:
+                col.get_sorter().changed(Gtk.SorterChange.DIFFERENT)
+            self.toast(f"Refreshed: {s.get('players', 0)}/{s.get('maxPlayers', 0)} players, "
+                       f"{core.map_name(s)}")
+        if self.selected() is item:
+            self.show_details()
+        self.update_status()
         return False
 
     # ------------------------------------------------------------ actions
@@ -980,7 +1077,7 @@ class Window(Adw.ApplicationWindow):
 
     def on_close(self, *_):
         self.save_settings()
-        self.pool.shutdown(wait=False, cancel_futures=True)
+        self.pinger.stop()
         return False
 
 
@@ -996,6 +1093,7 @@ class App(Adw.Application):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.set_accels_for_action("win.refresh", ["F5", "<Control>r"])
+        self.set_accels_for_action("win.refresh-server", ["<Shift>F5", "<Control><Shift>r"])
         self.set_accels_for_action("win.search", ["<Control>f"])
         self.set_accels_for_action("win.preferences", ["<Control>comma"])
         self.set_accels_for_action("window.close", ["<Control>w", "<Control>q"])
