@@ -54,6 +54,19 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.0" date="2026-12-04">
+      <description>
+        <p>Faster and more reliable ping, a single server refresh and links to missing mods.</p>
+        <ul>
+          <li>Ping is measured at a steady pace from one socket, so silent servers no longer hold up the rest, and a server that does not answer gets a second, longer try.</li>
+          <li>Ping values are more accurate: the time of arrival is taken from the system, not from when the app gets to read the reply.</li>
+          <li>A spinner and a progress line show how many servers have been measured.</li>
+          <li>Sorting by ping keeps the list in order while new results arrive, and measuring stops when every server has been measured.</li>
+          <li>Refresh server (Shift+F5) updates the players, map, name and mods of one server and measures its ping again.</li>
+          <li>Missing mods in the server details link to their Steam Workshop pages.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-01">
       <description>
         <p>First public release.</p>
