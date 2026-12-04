@@ -54,6 +54,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.1" date="2026-12-04">
+      <description>
+        <p>Ctrl+C in a terminal, or ending the app with kill, now closes the window the normal way: settings are saved and no error is printed.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-04">
       <description>
         <p>Faster and more reliable ping, a single server refresh and links to missing mods.</p>
