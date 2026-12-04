@@ -26,6 +26,11 @@ env -u WAYLAND_DISPLAY DISPLAY=:99 flatpak run --nosocket=wayland --socket=x11 \
 cat "$OUT/driver.log"
 ```
 
+`tools/ui_signal_check.py <source dir> <output dir> INT|TERM`, run the same way, sends Ctrl+C
+(INT) or a plain kill (TERM) to the app once the list is loaded. A good run exits with 0, prints no
+traceback and saves the window size it set (width 1111) to `<output dir>/config/settings.json`.
+Before 2026-12-04 Ctrl+C printed a KeyboardInterrupt traceback and a kill skipped saving.
+
 Two traps, both met while writing it:
 
 - The app is a single-instance GApplication. A second copy started while you have the app open only

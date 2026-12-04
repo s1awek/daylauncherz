@@ -1,5 +1,6 @@
 """GTK 4 / libadwaita window: browse servers, see missing mods, join with one click."""
 import os
+import signal
 import sys
 import threading
 import time
@@ -1103,5 +1104,29 @@ class App(Adw.Application):
         win.present()
 
 
+def install_signal_handlers(app):
+    """Ctrl+C in a terminal, or a plain kill, closes the windows the normal way, so their settings
+    are saved. Without this PyGObject quits without closing them and prints a KeyboardInterrupt
+    traceback. A second signal quits at once."""
+    # Any SIGINT handler other than Python's default turns PyGObject's own fallback off; GLib then
+    # takes the signal over and delivers it inside the main loop.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    count = [0]
+
+    def stop():
+        count[0] += 1
+        windows = app.get_windows()
+        if count[0] > 1 or not windows:
+            app.quit()
+        for win in windows:
+            win.close()
+        return GLib.SOURCE_CONTINUE
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, stop)
+
+
 def main():
-    return App().run(sys.argv)
+    app = App()
+    install_signal_handlers(app)
+    return app.run(sys.argv)
