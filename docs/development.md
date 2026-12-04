@@ -33,3 +33,24 @@ Two traps, both met while writing it:
 - `flatpak run --env=XDG_CONFIG_HOME=...` does not take effect: Flatpak sets the XDG directories
   itself. The script therefore points the settings, profile and cache files at the output folder in
   code; without that a test run overwrites your real settings.
+
+## Scope
+
+- Linux only. A Windows version is not planned (decided 2026-12-04): the Steam paths, mod links
+  and process handling in `core.py` are Linux-specific, and joining a server could not be tested
+  on Windows here.
+- The Classic (Tk) window keeps the older thread-pool ping. The paced pinger, the progress line,
+  the single server refresh and the mod links are in the GTK window only (decided 2026-12-04).
+
+## Releasing
+
+1. Bump `VERSION` in `daylauncherz/core.py` and add a `<release>` with its notes at the top of
+   `<releases>` in `data/online.wellmade.DayLauncherZ.metainfo.xml`; check it with
+   `appstreamcli validate --no-net data/online.wellmade.DayLauncherZ.metainfo.xml`.
+2. Run the tests, commit, tag `vX.Y.Z` and push `main` and the tag.
+3. `tools/publish-flatpak-repo.sh` builds and signs into the `gh-pages` worktree
+   (`.workspace/pages`); `--push` publishes it. The manifest builds from the working tree, so
+   publish from a clean checkout of the tagged commit.
+4. When GitHub Pages has built, `flatpak update --user --appstream daylauncherz` followed by
+   `flatpak remote-info --user daylauncherz online.wellmade.DayLauncherZ` shows the new version;
+   installed copies get it as a normal update (Discover or `flatpak update`).
