@@ -79,3 +79,8 @@ Two traps, both met while writing the first two scripts:
 4. When GitHub Pages has built, `flatpak update --user --appstream daylauncherz` followed by
    `flatpak remote-info --user daylauncherz online.wellmade.DayLauncherZ` shows the new version;
    installed copies get it as a normal update (Discover or `flatpak update`).
+5. GitHub release with a single-file bundle (the README sends people to the releases page for it):
+   `flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo .workspace/pages/repo
+   DayLauncherZ.flatpak online.wellmade.DayLauncherZ stable`, then `gh release create vX.Y.Z --latest
+   --notes-file NOTES.md DayLauncherZ.flatpak`. Skipped for 0.2.0 and 0.2.1, so until 10.12.2026 the releases page
+   still offered 0.1.0 while the Flatpak repository had 0.2.2.
