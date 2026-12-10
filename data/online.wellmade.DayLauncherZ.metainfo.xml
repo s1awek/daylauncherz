@@ -54,6 +54,15 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.2" date="2026-12-10">
+      <description>
+        <p>Steam asks you to confirm the launch options when the Flatpak starts DayZ. That window is now easier to read:</p>
+        <ul>
+          <li>Mods are listed by name (for example @CF or @Winter-Chernarus-V2) instead of Workshop numbers.</li>
+          <li>Before your first join, DayLauncherZ explains what Steam will show and what each option means.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-04">
       <description>
         <p>Ctrl+C in a terminal, or ending the app with kill, now closes the window the normal way: settings are saved and no error is printed.</p>

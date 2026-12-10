@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 
 APP_ID = "online.wellmade.DayLauncherZ"
 APP_NAME = "DayLauncherZ"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 USER_AGENT = f"{APP_NAME}/{VERSION} (+https://github.com/s1awek/daylauncherz)"
 
 DAYZ_APPID = "221100"
