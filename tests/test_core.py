@@ -74,8 +74,8 @@ class SteamDetection(unittest.TestCase):
                          {"name": "bad", "steamWorkshopId": "../etc"}])
         self.assertEqual(st.installed_mods(), {"111"})
         self.assertEqual(st.missing(s), [("222", "X")])
-        core.link_mods(st, s)
-        link = os.path.join(st.game_dir, "@111")
+        self.assertEqual(core.link_mods(st, s), {"111": "@CF", "222": "@X"})
+        link = os.path.join(st.game_dir, "@CF")
         self.assertTrue(os.path.islink(link))
         self.assertFalse(os.path.isabs(os.readlink(link)))
         self.assertTrue(os.path.isdir(link))
@@ -86,6 +86,61 @@ class SteamDetection(unittest.TestCase):
             f.write(b"x" * 100)
         self.assertEqual(st.mod_state("222"), ("downloading", 100))
         self.assertEqual(st.mod_state("333"), ("none", 0))
+
+    def workshop_item(self, st, mid, meta_name=None):
+        os.makedirs(os.path.join(st.workshop_dir, mid), exist_ok=True)
+        if meta_name is not None:
+            with open(os.path.join(st.workshop_dir, mid, "meta.cpp"), "w") as f:
+                f.write(f'protocol = 1;\npublishedid = {mid};\nname = "{meta_name}";\n')
+
+    def test_named_mod_folders(self):
+        """Steam's confirmation window lists -mod=, so the links carry the mods' names."""
+        st = core.Steam(roots=[self.root])
+        self.workshop_item(st, "111", "Winter Chernarus V2")   # meta.cpp wins over the API name
+        self.workshop_item(st, "222", "Mounts & Sights")
+        self.workshop_item(st, "333")                           # no meta.cpp: the API name
+        self.workshop_item(st, "444", "...")                    # nothing usable: the number
+        self.workshop_item(st, "555", "Mounts  Sights")         # same folder name as 222
+        mods = [{"name": "api name", "steamWorkshopId": "111"}, {"name": "M", "steamWorkshopId": "222"},
+                {"name": "Code Lock", "steamWorkshopId": "333"}, {"steamWorkshopId": "444"},
+                {"name": "M2", "steamWorkshopId": "555"}]
+        folders = core.link_mods(st, server(mods=mods))
+        self.assertEqual(folders, {"111": "@Winter-Chernarus-V2", "222": "@Mounts-Sights",
+                                   "333": "@Code-Lock", "444": "@444", "555": "@Mounts-Sights-555"})
+        for mid, f in folders.items():
+            self.assertEqual(os.path.realpath(os.path.join(st.game_dir, f)),
+                             os.path.realpath(os.path.join(st.workshop_dir, mid)), f)
+        a = core.launch_args(server(mods=mods), "P", None, folders)
+        self.assertIn("-mod=@Winter-Chernarus-V2;@Mounts-Sights;@Code-Lock;@444;@Mounts-Sights-555", a)
+        # a second join (another server with 555 only) reuses the links, in any order
+        self.assertEqual(core.link_mods(st, server(mods=[mods[4], mods[1]])),
+                         {"555": "@Mounts-Sights-555", "222": "@Mounts-Sights"})
+        # two mods of one name, neither downloaded yet (their links dangle): still two folders
+        same = [{"name": "Same", "steamWorkshopId": "666"}, {"name": "Same", "steamWorkshopId": "777"}]
+        self.assertEqual(core.link_mods(st, server(mods=same)), {"666": "@Same", "777": "@Same-777"})
+
+    def test_named_mod_folders_leave_players_own_alone(self):
+        st = core.Steam(roots=[self.root])
+        self.workshop_item(st, "111", "CF")
+        own = os.path.join(st.game_dir, "@CF")
+        os.makedirs(own)                                        # the player's own folder
+        with open(os.path.join(own, "mine"), "w") as f:
+            f.write("keep")
+        stale = os.path.join(st.game_dir, "@CF-111")
+        os.symlink("/nonexistent/old/library/111", stale)       # dangling link: replaced
+        folders = core.link_mods(st, server(mods=[{"name": "CF", "steamWorkshopId": "111"}]))
+        self.assertEqual(folders, {"111": "@CF-111"})
+        self.assertFalse(os.path.islink(own))
+        self.assertEqual(os.listdir(own), ["mine"])
+        self.assertEqual(os.path.realpath(stale), os.path.realpath(os.path.join(st.workshop_dir, "111")))
+
+    def test_folder_name(self):
+        self.assertEqual(core.folder_name("DayZ-Expansion-Core"), "DayZ-Expansion-Core")
+        self.assertEqual(core.folder_name("[CF] Community; Framework"), "CF-Community-Framework")
+        self.assertEqual(core.folder_name("../../etc"), "etc")
+        self.assertEqual(core.folder_name(".hidden"), "hidden")
+        self.assertEqual(core.folder_name("Żółć"), "")
+        self.assertEqual(len(core.folder_name("x" * 100)), 48)
 
 
 class Servers(unittest.TestCase):

@@ -354,28 +354,71 @@ def dir_size(path):
     return total
 
 
-def launch_args(s, player="", password=None):
-    """DayZ command line arguments for joining a server (passed to steam -applaunch)."""
+def launch_args(s, player="", password=None, folders=None):
+    """DayZ command line arguments for joining a server (passed to steam -applaunch).
+    folders maps a Workshop id to its folder in the game directory (from link_mods)."""
     ids = [i for i, _ in mod_ids(s)]
+    folders = folders or {}
     args = ["-nolauncher", "-nosplash", "-skipintro",
             f"-connect={s['endpoint']['ip']}", f"-port={s['gamePort']}"]
     if player:
         args.append(f"-name={player}")
     if ids:
-        args.append("-mod=" + ";".join(f"@{i}" for i in ids))
+        args.append("-mod=" + ";".join(folders.get(i, f"@{i}") for i in ids))
     if s.get("password") and password:
         args.append(f"-password={password}")
     return args
 
 
+META_NAME = re.compile(r'^\s*name\s*=\s*"([^"]*)"', re.M)
+
+
+def mod_title(steam, mid, fallback=""):
+    """The mod's name from its meta.cpp, the one the Workshop and the official launcher show."""
+    try:
+        with open(os.path.join(steam.workshop_dir, mid, "meta.cpp"), encoding="utf-8",
+                  errors="replace") as f:
+            m = META_NAME.search(f.read(65536))
+    except OSError:
+        m = None
+    return m.group(1) if m else fallback
+
+
+def folder_name(title):
+    """A mod name made safe as a folder name and inside -mod=: letters, digits, dot, dash and
+    underscore only (no ; or spaces), no leading dot, at most 48 characters; "" if nothing is left."""
+    s = re.sub(r"[^A-Za-z0-9._-]+", "-", title).strip("-._")
+    return s[:48].rstrip("-._")
+
+
 def link_mods(steam, s):
-    """@<id> links in the game folder pointing at the Workshop items (what -mod= refers to)."""
-    for i, _ in mod_ids(s):
-        link = os.path.join(steam.game_dir, f"@{i}")
-        if os.path.islink(link) and not os.path.exists(link):
-            os.unlink(link)  # dangling link from a moved library
-        if not os.path.lexists(link):
-            os.symlink(os.path.relpath(os.path.join(steam.workshop_dir, i), steam.game_dir), link)
+    """Links in the game folder pointing at the Workshop items, which -mod= refers to. They are
+    named after the mods (@CF, @Winter-Chernarus-V2), so Steam's confirmation window, shown when
+    the Flatpak joins through steam://run, lists readable names instead of bare Workshop numbers.
+    A name taken by another mod or by the player's own folder falls back to @<name>-<id>, then
+    @<id>; nothing that is not a link to this mod is changed. Returns {id: folder}."""
+    folders, used = {}, set()
+    for i, name in mod_ids(s):
+        item = os.path.join(steam.workshop_dir, i)
+        target = os.path.relpath(item, steam.game_dir)
+        base = folder_name(mod_title(steam, i, "" if name == i else name))
+        names = ([f"@{base}", f"@{base}-{i}"] if base else []) + [f"@{i}"]
+        for cand in names:
+            if cand in used:
+                continue
+            link = os.path.join(steam.game_dir, cand)
+            if os.path.islink(link) and not os.path.exists(link):
+                os.unlink(link)  # dangling link from a moved library
+            if not os.path.lexists(link):
+                os.symlink(target, link)
+                break
+            if os.path.islink(link) and os.path.realpath(link) == os.path.realpath(item):
+                break
+            if cand == f"@{i}":
+                break  # the player's own @<id> folder: used as it is, like before named links
+        used.add(cand)
+        folders[i] = cand
+    return folders
 
 
 def run_uri(args):
@@ -388,8 +431,7 @@ def run_uri(args):
 def launch(steam, s, player="", password=None):
     """Start DayZ on the server. Returns the command that was run, or, inside the Flatpak
     sandbox, the steam:// URI the caller has to open through the desktop portal."""
-    link_mods(steam, s)
-    args = launch_args(s, player, password)
+    args = launch_args(s, player, password, link_mods(steam, s))
     if IN_FLATPAK:
         return run_uri(args)
     cmd = steam.steam_command() + ["-applaunch", DAYZ_APPID] + args

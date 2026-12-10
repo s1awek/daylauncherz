@@ -31,7 +31,27 @@ cat "$OUT/driver.log"
 traceback and saves the window size it set (width 1111) to `<output dir>/config/settings.json`.
 Before 2026-12-04 Ctrl+C printed a KeyboardInterrupt traceback and a kill skipped saving.
 
-Two traps, both met while writing it:
+`tools/ui_steam_confirm_check.py <source dir> <output dir> [ip:gameport]` checks the heads-up the
+Flatpak shows before Steam's "Launch Game with custom arguments" window. It runs the window as if
+it were the Flatpak, but on the host Python (GTK 4 and libadwaita installed), against a fake Steam
+folder in the output folder, with pings off and the `steam://run` link written to `uris.txt`
+instead of opened, so no game starts and no server is contacted:
+
+```sh
+mkdir -p "$OUT/cache/daylauncherz" "$OUT/config" "$OUT/data"
+cp ~/.var/app/online.wellmade.DayLauncherZ/cache/daylauncherz/servers.json "$OUT/cache/daylauncherz/"
+Xvfb :97 -screen 0 1400x900x24 -nolisten tcp &
+env -u WAYLAND_DISPLAY DISPLAY=:97 GDK_BACKEND=x11 python3 tools/ui_steam_confirm_check.py "$PWD" "$OUT"
+cat "$OUT/result.json"
+```
+
+A good run: the heads-up on the first join, nothing handed to Steam after Cancel, one link after
+Continue, no heads-up on the next join, and `args` with the mods by name. Steam itself asks only for
+`steam://run` links with options: in Steam's `logs/console_log.txt` the task `ShowGameArgs`
+appears after `ExecuteSteamURL: "steam://run/221100//..."` (2026-12-03, 2026-12-10) and never after
+`steam -applaunch 221100 ...` (four joins on 2026-12-01).
+
+Two traps, both met while writing the first two scripts:
 
 - The app is a single-instance GApplication. A second copy started while you have the app open only
   raises your open window and exits. The script sets `NON_UNIQUE`.

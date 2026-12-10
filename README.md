@@ -96,12 +96,13 @@ python3 -m daylauncherz.classic
 - **Refreshing one server**: the server's current details come from the DZSA Launcher API's query
   for that one server, and its ping is measured again.
 - **Mod sizes**: the public Steam Web API (`GetPublishedFileDetails`, no key needed).
-- **Joining**: DayLauncherZ links each Workshop mod into the DayZ folder as `@<workshop id>` and
-  starts DayZ with `-connect=<ip> -port=<port> -mod=@<id>;...`, the same way
+- **Joining**: DayLauncherZ links each Workshop mod into the DayZ folder under the mod's name
+  (`@CF`, `@Winter-Chernarus-V2`; the Workshop number when a name is taken or unusable) and starts
+  DayZ with `-connect=<ip> -port=<port> -mod=@CF;...`, much like
   [dayz-ctl](https://github.com/WoozyMasta/dayz-ctl) does. Run from source, it calls
   `steam -applaunch 221100 ...`. The Flatpak cannot run programs outside its sandbox, so it opens a
-  `steam://run/221100//...` link instead, and your Steam may ask you once to confirm the launch
-  options.
+  `steam://run/221100//...` link instead, and Steam asks you to confirm the launch options (see
+  below).
 - **Is DayZ running?** Run from source, DayLauncherZ looks at the process list and can close the
   official launcher for you. The Flatpak reads Steam's own log (`logs/console_log.txt`) instead,
   asks you to close the official launcher, and joins as soon as it is gone.
@@ -114,10 +115,28 @@ python3 -m daylauncherz.classic
 | Permission | Why |
 |---|---|
 | Network | server list, ping, mod sizes |
-| `~/.steam`, `~/.local/share/Steam`, Flatpak Steam data | read installed mods, create the `@<id>` mod links, read Steam's log to see whether DayZ is running |
+| `~/.steam`, `~/.local/share/Steam`, Flatpak Steam data | read installed mods, create the `@<mod name>` links in the DayZ folder, read Steam's log to see whether DayZ is running |
 
 A Steam library on another drive (for example `/mnt/games`) needs one more permission:
 `flatpak override --user --filesystem=/mnt/games online.wellmade.DayLauncherZ`.
+
+### Steam asks: "Launch Game with custom arguments"
+
+When the Flatpak joins a server, Steam shows a window titled "Launch Game with custom arguments",
+lists some options and suggests Cancel if you did not ask for them. Steam shows it every time a
+game is started from a `steam://run` link that carries options. The options are the ones
+DayLauncherZ passes to DayZ:
+
+| Option | Meaning |
+|---|---|
+| `-connect=<ip>`, `-port=<port>` | the server you chose |
+| `-name=<name>` | your player name |
+| `-mod=@CF;@...` | the mods the server needs, by name |
+| `-password=...` | the server password, only if you typed one |
+| `-nolauncher`, `-nosplash`, `-skipintro` | start straight into the game, without the official DayZ Launcher and the intro |
+
+Press Continue to play. DayLauncherZ explains this once before the first join. Run from source,
+DayLauncherZ calls `steam -applaunch` directly and Steam does not ask.
 
 ## Your data
 

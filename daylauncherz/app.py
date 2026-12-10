@@ -926,6 +926,9 @@ class Window(Adw.ApplicationWindow):
         GLib.idle_add(after)
 
     def do_launch(self, item, password):
+        if core.IN_FLATPAK and not self.settings.get("steam_confirm_explained"):
+            self.explain_steam_confirm(item, password)
+            return False
         try:
             target = core.launch(self.steam, item.s, self.profile.player, password)
         except OSError as ex:
@@ -935,8 +938,45 @@ class Window(Adw.ApplicationWindow):
             self.open_uri(target)  # Flatpak: the portal passes steam://run to the host Steam
         self.profile.remember_join(item.s)
         self.changed_marks(item)
-        self.toast("Starting DayZ: " + item.s.get("name", "")[:60])
+        name = item.s.get("name", "")[:60]
+        self.toast(("Confirm in Steam's window to start DayZ: " if core.IN_FLATPAK
+                    else "Starting DayZ: ") + name)
         return False
+
+    def explain_steam_confirm(self, item, password):
+        """Flatpak only, once: a sandboxed app can start the game only through a steam://run link,
+        and Steam then asks to confirm the options in a window that looks alarming to someone who
+        does not expect it ("Launch Game with custom arguments"). Say beforehand what it will list."""
+        s = item.s
+        mods = len(core.mod_ids(s))
+        lines = [f"-connect, -port: the server address, {s['endpoint']['ip']}:{s['gamePort']}"]
+        if self.profile.player:
+            lines.append("-name: your player name, " + self.profile.player)
+        if mods:
+            lines.append(f"-mod: the {mods} mod{'s' if mods > 1 else ''} this server needs, by name")
+        if s.get("password") and password:
+            lines.append("-password: the server password you typed")
+        lines.append("-nolauncher, -nosplash, -skipintro: straight into the game, without the "
+                     "official launcher and the intro")
+        body = ("DayLauncherZ runs in a sandbox, so it asks Steam to start DayZ, and Steam asks you "
+                "to confirm the start options in a window called “Launch Game with custom "
+                "arguments”. It lists what DayLauncherZ passes to the game:\n\n"
+                + "\n".join("• " + l for l in lines) +
+                "\n\nThese are DayZ's normal options for joining a server. Press Continue in "
+                "Steam's window to play.")
+        dlg = Adw.AlertDialog(heading="Steam will ask you to confirm", body=body)
+        dlg.add_response("cancel", "Cancel")
+        dlg.add_response("go", "Continue")
+        dlg.set_response_appearance("go", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("go")
+        dlg.set_close_response("cancel")
+
+        def done(d, res):
+            if d.choose_finish(res) == "go":
+                self.settings["steam_confirm_explained"] = True
+                self.save_settings()
+                self.do_launch(item, password)
+        dlg.choose(self, None, done)
 
     # ------------------------------------------------------------ imports, dialogs
 
